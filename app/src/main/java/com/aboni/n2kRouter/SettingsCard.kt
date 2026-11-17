@@ -2,17 +2,31 @@ package com.aboni.n2kRouter
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row as LayoutRow
+import com.aboni.marine.ui.settings.PairTable
+import com.aboni.marine.ui.theme.Marine
+import com.aboni.marine.ui.theme.StatusTone
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.aboni.marine.link.CommandResult
 import com.aboni.marine.ui.settings.ServiceSection
 import com.aboni.marine.ui.settings.SettingRow
@@ -32,6 +46,7 @@ enum class Service(val label: Int, val bit: KMutableProperty1<Conf, Boolean>) {
     SeaTemp(R.string.water_temp_switch, Conf::bSEA_TEMP),
     KeepN2KSrc(R.string.keep_n2k_switch, Conf::bSRC),
     Log(R.string.log_switch, Conf::bLOG),
+    STWTable(R.string.stw_table_switch, Conf::bSTW_TABLE),
 }
 
 /** A value the router stores, set from its own row. */
@@ -71,6 +86,24 @@ class SettingsState(private val context: Context, private val ble: BLEThing) : B
     val deviceValue = mutableStateMapOf<Setting, String>()
     val expanded = mutableStateMapOf<Section, Boolean>()
 
+    /** The router's calibration table; null when not connected or its firmware has none. */
+    var stwDevice by mutableStateOf<List<StwPoint>?>(null)
+        private set
+    val stwSupported: Boolean get() = stwDevice != null
+
+    /** What the user is editing: always [STW_TABLE_MAX_POINTS] rows, sent only by [applyStwTable]. */
+    val stwDraft = mutableStateListOf<StwRow>().apply { repeat(STW_TABLE_MAX_POINTS) { add(StwRow()) } }
+
+    /** The draft differs from the router's table (or can't be read as one). */
+    val stwPending: Boolean
+        get() = (parseStwRows(stwDraft) as? StwParse.Ok)?.points != stwDevice
+
+    /** The first table reported after connecting fills the draft; later ones don't touch what is being edited. */
+    private var resetStw = true
+
+    /** The draft held edits the router didn't have when the link dropped (e.g. mid-Apply): keep them on reconnect. */
+    private var keepStwDraft = false
+
     /** The first services reported after connecting set the switches; later ones only say what the router runs. */
     private var resetServices = true
 
@@ -89,6 +122,38 @@ class SettingsState(private val context: Context, private val ble: BLEThing) : B
     fun toggle(s: Service, on: Boolean) {
         requested = requested.copy { s.bit.set(this, on) }
         ble.saveConfiguration(requested)
+    }
+
+    fun editStwRow(i: Int, raw: String, kn: String) { stwDraft[i] = StwRow(raw, kn) }
+
+    fun revertStwTable() = fillDraft(stwDevice.orEmpty())
+
+    fun clearStwDraft() = fillDraft(emptyList())
+
+    private fun fillDraft(points: List<StwPoint>) {
+        for (i in 0 until STW_TABLE_MAX_POINTS) {
+            stwDraft[i] = points.getOrNull(i)?.let { StwRow(formatStwValue(it.raw100), formatStwValue(it.kn100)) } ?: StwRow()
+        }
+    }
+
+    /** Sends the draft as the router's table; returns why it was refused, or null when it went out. */
+    fun applyStwTable(): String? {
+        if (!connected || !stwSupported) return context.getString(R.string.stw_table_unavailable)
+        return when (val p = parseStwRows(stwDraft)) {
+            is StwParse.Ok -> { ble.saveSTWTable(p.points); null }
+            is StwParse.Bad -> {
+                val why = context.getString(when (p.error) {
+                    StwError.Incomplete -> R.string.stw_table_incomplete
+                    StwError.NotANumber -> R.string.stw_table_not_a_number
+                    StwError.RawRange -> R.string.stw_table_raw_range
+                    StwError.KnRange -> R.string.stw_table_kn_range
+                    StwError.DuplicateRaw -> R.string.stw_table_duplicate_raw
+                    StwError.NotIncreasing -> R.string.stw_table_not_increasing
+                    StwError.TooMany -> R.string.stw_table_too_many
+                })
+                p.row?.let { context.getString(R.string.stw_table_row, it + 1, why) } ?: why
+            }
+        }
     }
 
     /** Sends the typed value of [s]; returns why it was refused, or null when it went out. */
@@ -118,7 +183,10 @@ class SettingsState(private val context: Context, private val ble: BLEThing) : B
             text[Setting.DeviceName] = ""
             deviceValue.remove(Setting.DeviceName)
             device = null
+            if (stwDevice != null) keepStwDraft = stwPending
+            stwDevice = null
             resetServices = true
+            resetStw = true
         }
     }
 
@@ -136,6 +204,12 @@ class SettingsState(private val context: Context, private val ble: BLEThing) : B
                 requested = c.copy()
             }
             device = c
+        }
+        stwDevice = data.stwTable
+        if (resetStw && data.stwTable != null) {
+            resetStw = false
+            if (!keepStwDraft) fillDraft(data.stwTable!!)
+            keepStwDraft = false
         }
         fun show(s: Setting, v: String?) { if (v == null) deviceValue.remove(s) else deviceValue[s] = v }
         fun Data.DoubleValue.fmt(formatId: Int) = if (valid) formatValue(context, formatId, value) else null
@@ -189,8 +263,14 @@ fun SettingsCard(state: SettingsState) {
             Row(state, Setting.BatteryCapacity)
         }
         Group(state, Section.STWPaddle, toggle = Service.STWPaddle) {
-            Row(state, Setting.STWAdjustment)
+            if (state.stwSupported) Switch(state, Service.STWTable)
+            Row(
+                state, Setting.STWAdjustment,
+                label = if (state.stwSupported && state.isOn(Service.STWTable))
+                    stringResource(R.string.stw_adjustment_ignored_label) else null,
+            )
             Row(state, Setting.STWAlpha)
+            if (state.stwSupported) StwTableEditor(state)
         }
         Group(state, Section.SeaTemp, toggle = Service.SeaTemp) {
             Row(state, Setting.SeaTempAdjustment)
@@ -232,9 +312,9 @@ private fun Switch(state: SettingsState, s: Service) {
 }
 
 @Composable
-private fun Row(state: SettingsState, s: Setting) {
+private fun Row(state: SettingsState, s: Setting, label: String? = null) {
     SettingRow(
-        stringResource(s.label),
+        label ?: stringResource(s.label),
         deviceValue = state.deviceValue[s],
         text = state.text[s].orEmpty(),
         onTextChange = { state.text[s] = it },
@@ -242,4 +322,53 @@ private fun Row(state: SettingsState, s: Setting) {
         enabled = state.connected,
         keyboardType = s.keyboard,
     )
+}
+
+/** The router's calibration table (what it runs) and the draft being edited; Apply sends the draft as a whole. */
+@Composable
+private fun StwTableEditor(state: SettingsState) {
+    var refusal by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.stw_table_title), style = Marine.type.body, color = Marine.colors.onSurface)
+        val device = state.stwDevice.orEmpty()
+        Text(
+            if (device.isEmpty()) stringResource(R.string.stw_table_device_empty)
+            else stringResource(
+                R.string.stw_table_device,
+                device.joinToString("  ") { "${formatStwValue(it.raw100)}\u2192${formatStwValue(it.kn100)}" },
+            ),
+            style = Marine.type.caption,
+            color = Marine.colors.onSurface,
+        )
+        PairTable(
+            firstLabel = stringResource(R.string.stw_table_raw_label),
+            secondLabel = stringResource(R.string.stw_table_kn_label),
+            rows = state.stwDraft.map { it.raw to it.kn },
+            onRowChange = { i, raw, kn -> refusal = null; state.editStwRow(i, raw, kn) },
+            enabled = state.connected,
+        )
+        if (state.stwPending) {
+            Text(stringResource(R.string.stw_table_pending), style = Marine.type.caption, color = Marine.colors.onSurface)
+        }
+        LayoutRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(
+                onClick = { refusal = state.applyStwTable() },
+                enabled = state.connected,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.stw_table_apply)) }
+            TextButton(
+                onClick = { refusal = null; state.revertStwTable() },
+                enabled = state.connected,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.stw_table_revert)) }
+            TextButton(
+                onClick = { refusal = null; state.clearStwDraft() },
+                enabled = state.connected,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.stw_table_clear)) }
+        }
+        refusal?.let {
+            Text("${StatusTone.Error.symbol} $it", style = Marine.type.caption, color = Marine.colors.error)
+        }
+    }
 }

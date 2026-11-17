@@ -16,6 +16,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * [BLEThing] on marine-kit: scanning, connecting, pairing, the passkey and reconnecting are the link's. This class
@@ -39,6 +41,7 @@ class LinkBleThing(private val scope: CoroutineScope, pipe: Pipe) : BLEThing {
     private var lastRssi: Int? = null
     private var lastConf: String? = null
     private val seenRssi = HashMap<String, Int>()
+    private val tableLock = Mutex()
 
     init {
         jobs += scope.launch { link.status.collect(::onLinkStatus) }
@@ -164,6 +167,20 @@ class LinkBleThing(private val scope: CoroutineScope, pipe: Pipe) : BLEThing {
     override fun saveSeaTempAlpha(value: Double) = send("x${scaled(value)}")
 
     override fun saveBatteryCapacity(ah: Int) = send("B$ah")
+
+    /** One command at a time, in order; stops at the first failure and reports it (else the last result). */
+    override fun saveSTWTable(points: List<StwPoint>) {
+        scope.launch {
+            tableLock.withLock {
+                var result: CommandResult? = null
+                for (cmd in stwCommands(points)) {
+                    result = link.send(RouterCommand(RouterChannels.CMD, cmd))
+                    if (!result.ok) break
+                }
+                result?.let(::report)
+            }
+        }
+    }
 
     private fun scaled(value: Double) = (value * 100).toInt()
     //endregion

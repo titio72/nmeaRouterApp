@@ -14,7 +14,8 @@
 ## Where to change
 - **Telemetry payload field**: `Data.parse(...)` (`Data.kt`) -> `DataReadings`/`dataReadings(...)` and layout in `DataCard.kt` -> formatting in `res/values/strings.xml`.
 - **Settings toggle / feature bit**: extend indexes and serialization in `Conf.kt`, then add a `Service`/`Setting` entry and place it in `SettingsCard.kt`.
-- **Command write behavior**: update ASCII command handling in `LinkBleThing.kt` (`N...`, `T...`, `H...`, `t...`, heartbeat `h`); payload decoding and channels in `RouterProtocol.kt`.
+- **STW calibration table** (firmware layout v13): the table maps the log's raw speed (paddle Hz / 4.8) to true speed, both kn. `StwTable.kt` (points, firmware-mirroring validation, both columns (0, 50] kn, `Z` + ascending `U raw,kn` commands), `Data.stwTable` (offset 93 count, 94.. 5 x raw100/kn100; `null` = older firmware, layout < 13, UI hidden), `SettingsState` draft (`stwDraft`, `applyStwTable()`), `StwTableEditor` in `SettingsCard.kt` on marine-kit's `PairTable`. Services string is 12 chars (bit 11 = table on); an 11-char `S` would switch the table off.
+- **Command write behavior**: update ASCII command handling in `LinkBleThing.kt` (`N...`, `T...`, `H...`, `t...`, `U/D/Z` table edits, heartbeat `h`); payload decoding and channels in `RouterProtocol.kt`.
 - **Scan/connect UX**: `DevicesCard.kt` (marine-kit `DeviceList`) + the scaffold's status bar in `MainActivity.kt`.
 
 ## BLE protocol guardrails

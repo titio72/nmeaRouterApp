@@ -31,6 +31,10 @@ class FakeRouterPipe : Pipe, DeviceChooser {
     override val chosen = MutableStateFlow<String?>(null)
     val writes = mutableListOf<Packet>()
     var failWith: IOException? = null
+    /** Writes beyond this many fail, as if the link dropped. */
+    var failAfterWrites: Int? = null
+    /** Each write suspends once first, as a real GATT write does, so concurrent senders can interleave. */
+    var yieldOnWrite = false
     var started = 0
     var stopped = 0
     var scans = 0
@@ -40,7 +44,9 @@ class FakeRouterPipe : Pipe, DeviceChooser {
     override fun select(id: String) { chosen.value = id }
     override fun scan() { scans++ }
     override suspend fun write(p: Packet) {
+        if (yieldOnWrite) kotlinx.coroutines.yield()
         failWith?.let { throw it }
+        failAfterWrites?.let { if (writes.size >= it) throw IOException("link dropped") }
         writes += p
     }
 
@@ -101,8 +107,59 @@ class LinkBleThingTest {
         val c = Conf().apply { bGPS = true; bRPM = true }
         t.saveConfiguration(c)
         runCurrent()
-        assertEquals(listOf(RouterChannels.CMD to "S10001000000"), commands())
+        assertEquals(listOf(RouterChannels.CMD to "S100010000000"), commands())
         assertTrue(t.conf.bGPS && t.conf.bRPM)
+    }
+
+    private val table = listOf(StwPoint(2400, 550), StwPoint(300, 90), StwPoint(960, 200))
+
+    @Test
+    fun tableIsSentAsClearThenAscendingUpserts() = runTest {
+        val t = thing()
+        t.saveSTWTable(table); runCurrent()
+        assertEquals(
+            listOf("Z", "U3.00,0.90", "U9.60,2.00", "U24.00,5.50").map { RouterChannels.CMD to it },
+            commands(),
+        )
+        assertEquals(listOf<CommandResult>(CommandResult.Sent), listener.results)
+    }
+
+    @Test
+    fun emptyTableSendsOnlyClear() = runTest {
+        val t = thing()
+        t.saveSTWTable(emptyList()); runCurrent()
+        assertEquals(listOf(RouterChannels.CMD to "Z"), commands())
+    }
+
+    @Test
+    fun tableStopsAtTheFirstFailedCommand() = runTest {
+        val t = thing()
+        pipe.failAfterWrites = 2
+        t.saveSTWTable(table); runCurrent()
+        assertEquals(listOf("Z", "U3.00,0.90").map { RouterChannels.CMD to it }, commands())
+        assertEquals(1, listener.results.size)
+        assertTrue(!listener.results.single().ok)
+    }
+
+    @Test
+    fun tableWhileNotConnectedWritesNothing() = runTest {
+        val t = thing(connected = false)
+        t.saveSTWTable(table); runCurrent()
+        assertTrue(pipe.writes.isEmpty())
+        assertEquals(listOf<CommandResult>(CommandResult.NotConnected), listener.results)
+    }
+
+    @Test
+    fun twoTableSendsDoNotInterleave() = runTest {
+        val t = thing()
+        pipe.yieldOnWrite = true
+        t.saveSTWTable(listOf(StwPoint(100, 100), StwPoint(200, 200)))
+        t.saveSTWTable(listOf(StwPoint(300, 300)))
+        runCurrent()
+        assertEquals(
+            listOf("Z", "U1.00,1.00", "U2.00,2.00", "Z", "U3.00,3.00").map { RouterChannels.CMD to it },
+            commands(),
+        )
     }
 
     @Test

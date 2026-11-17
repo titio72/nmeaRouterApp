@@ -30,6 +30,8 @@ interface BLEThing {
     fun saveSeaTempAdjustment(value: Double)
     fun saveSeaTempAlpha(value: Double)
     fun saveBatteryCapacity(ah: Int)
+    /** Makes the router's STW calibration table equal to [points]: clears it, then sends each point by ascending raw speed. */
+    fun saveSTWTable(points: List<StwPoint>)
 
     fun release()
 }

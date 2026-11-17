@@ -285,3 +285,59 @@ class DataParseTest {
         assertEquals(3, d.canErrorsPeriod)
     }
 }
+
+
+class DataStwTableTest {
+    private fun payload(version: Int, size: Int = 114, points: List<Pair<Int, Int>> = emptyList(), count: Int = points.size): ByteArray {
+        val d = ByteArray(size)
+        d[0] = version.toByte()
+        if (size > 93) d[93] = count.toByte()
+        points.forEachIndexed { i, (raw, kn) ->
+            if (94 + 4 * i + 4 <= size) {
+                putLE(d, 94 + 4 * i, 2, raw.toLong())
+                putLE(d, 96 + 4 * i, 2, kn.toLong())
+            }
+        }
+        return d
+    }
+
+    @Test fun v13PayloadCarriesTheTable() {
+        val data = Data().apply { parse(payload(13, points = listOf(300 to 90, 960 to 200, 2400 to 550))) }
+        assertEquals(listOf(StwPoint(300, 90), StwPoint(960, 200), StwPoint(2400, 550)), data.stwTable)
+    }
+
+    @Test fun emptyTableIsSupportedButEmpty() {
+        assertEquals(emptyList<StwPoint>(), Data().apply { parse(payload(13)) }.stwTable)
+    }
+
+    @Test fun olderLayoutsHaveNoTable() {
+        assertNull(Data().apply { parse(payload(11)) }.stwTable)
+        assertNull(Data().apply { parse(payload(10, size = 80)) }.stwTable)
+    }
+
+    @Test fun v12PayloadHasNoTable() {
+        // layout 12 holds Hz -> kn points: never shown as knots
+        assertNull(Data().apply { parse(payload(12, points = listOf(300 to 90, 960 to 200))) }.stwTable)
+    }
+
+    @Test fun laterLayoutsStillCarryTheTable() {
+        assertEquals(listOf(StwPoint(300, 90)), Data().apply { parse(payload(14, points = listOf(300 to 90))) }.stwTable)
+    }
+
+    @Test fun truncatedOrGarbageTableIsNotAPartialTable() {
+        assertNull(Data().apply { parse(payload(13, size = 100)) }.stwTable)
+        assertNull(Data().apply { parse(payload(13, points = listOf(300 to 90), count = 6)) }.stwTable)
+        assertNull(Data().apply { parse(payload(13, points = listOf(300 to 90), count = 255)) }.stwTable)
+    }
+
+    @Test fun aLaterOlderPayloadForgetsTheTable() {
+        val data = Data().apply { parse(payload(13, points = listOf(300 to 90))) }
+        data.parse(payload(12))
+        assertNull(data.stwTable)
+    }
+
+    @Test fun tableValuesAreUnsigned() {
+        val data = Data().apply { parse(payload(13, points = listOf(40000 to 33000))) }
+        assertEquals(listOf(StwPoint(40000, 33000)), data.stwTable)
+    }
+}

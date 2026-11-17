@@ -97,6 +97,8 @@ class Data {
     _magn_deviation   81    2       int16_t     83
     _dop              83    2       uint16_t    85   (assumed layout, scale 0.01)
     _uere             85    2       uint16_t    87   (assumed layout, scale 0.01, meters)
+    _stw_table_count  93    1       uint8_t     94   (layout v13+)
+    _stw_table        94    20      5 x (uint16_t raw speed kn x100, uint16_t true speed kn x100), unused slots zero   114
 
     */
     var gpsFix = IntValue(1, 1, false)
@@ -143,6 +145,9 @@ class Data {
         get() = !gpsPrecision.isNaN()
     var batteryCapacity = IntValue(78, 2, false)
 
+    /** The paddle calibration table the router holds; null when its firmware has none (layout < 13) or it is unreadable. */
+    var stwTable: List<StwPoint>? = null
+
     var canSentPeriod = -1
     var canErrorsPeriod = -1
     var lastCanErrors = -1
@@ -162,6 +167,7 @@ class Data {
             return
         }
 
+        stwTable = parseStwTable(data)
         gpsFix.parse(data)
         atmo.parse(data)
         temp.parse(data)
@@ -212,5 +218,22 @@ class Data {
 
     fun getServices(): IntValue {
         return servicesValue
+    }
+
+    private fun parseStwTable(data: ByteArray): List<StwPoint>? {
+        if (version < STW_TABLE_VERSION || data.size < STW_TABLE_END) return null
+        val count = data[STW_TABLE_COUNT_OFFSET].toInt() and 0xFF
+        if (count > STW_TABLE_MAX_POINTS) return null
+        return List(count) { i ->
+            val o = STW_TABLE_OFFSET + 4 * i
+            StwPoint(byteToInt(data, o, 2)!!.toInt() and 0xFFFF, byteToInt(data, o + 2, 2)!!.toInt() and 0xFFFF)
+        }
+    }
+
+    private companion object {
+        const val STW_TABLE_VERSION = 13
+        const val STW_TABLE_COUNT_OFFSET = 93
+        const val STW_TABLE_OFFSET = 94
+        const val STW_TABLE_END = STW_TABLE_OFFSET + 4 * STW_TABLE_MAX_POINTS
     }
 }

@@ -17,6 +17,9 @@ class FakeBle(var connectedName: String? = "N2K") : BLEThing {
     override fun saveSTWAlpha(value: Double) { sent += "stwAlpha $value" }
     override fun saveSeaTempAdjustment(value: Double) { sent += "seaTempAdj $value" }
     override fun saveSeaTempAlpha(value: Double) { sent += "seaTempAlpha $value" }
+    override fun saveSTWTable(points: List<StwPoint>) {
+        sent += "stwTable " + points.joinToString(";") { "${it.raw100},${it.kn100}" }
+    }
     override fun saveBatteryCapacity(ah: Int) { sent += "battery $ah" }
     override fun startScan() {}
     override fun stopScan() {}
@@ -41,5 +44,8 @@ fun dataWithServices(conf: Conf): Data = Data().apply {
     servicesValue.value = conf.toBits().toLong()
 }
 
-private fun Conf.toBits(): Int = listOf(bGPS, bDHT, bBME, bSYT, bRPM, bSTW, bVED, bSRC, bSEA_TEMP, bSTW_PADDLE, bLOG)
+/** Data as a v13 router reports it: [points] is its table, null for a router without one. */
+fun dataWithTable(points: List<StwPoint>?, conf: Conf = Conf()): Data = dataWithServices(conf).apply { stwTable = points }
+
+private fun Conf.toBits(): Int = listOf(bGPS, bDHT, bBME, bSYT, bRPM, bSTW, bVED, bSRC, bSEA_TEMP, bSTW_PADDLE, bLOG, bSTW_TABLE)
     .foldIndexed(0) { i, acc, on -> if (on) acc or (1 shl i) else acc }

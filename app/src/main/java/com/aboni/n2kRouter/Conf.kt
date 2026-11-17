@@ -14,7 +14,8 @@ class Conf {
         const val SEA_TEMP_INDEX_CONF = 8
         const val STW_PADDLE_INDEX_CONF = 9
         const val LOG_INDEX_CONF = 10
-        const val CONF_SIZE = 11
+        const val STW_TABLE_INDEX_CONF = 11
+        const val CONF_SIZE = 12
     }
 
     fun copyFrom(c: Conf) {
@@ -29,6 +30,7 @@ class Conf {
         bSEA_TEMP = c.bSEA_TEMP
         bSTW_PADDLE = c.bSTW_PADDLE
         bLOG = c.bLOG
+        bSTW_TABLE = c.bSTW_TABLE
     }
 
     fun copyFrom(v: Int) {
@@ -43,6 +45,7 @@ class Conf {
         bSEA_TEMP = (v and 0x0100) != 0
         bSTW_PADDLE = (v and 0x0200) != 0
         bLOG = (v and 0x400) != 0
+        bSTW_TABLE = (v and 0x800) != 0
     }
 
     fun copyFrom(value: ByteArray) {
@@ -58,6 +61,7 @@ class Conf {
         bSEA_TEMP = if (SEA_TEMP_INDEX_CONF<value.size) value[SEA_TEMP_INDEX_CONF] == '1'.code.toByte() else false
         bSTW_PADDLE = if (STW_PADDLE_INDEX_CONF<value.size) value[STW_PADDLE_INDEX_CONF] == '1'.code.toByte() else false
         bLOG = if (LOG_INDEX_CONF<value.size) value[LOG_INDEX_CONF] == '1'.code.toByte() else false
+        bSTW_TABLE = if (STW_TABLE_INDEX_CONF<value.size) value[STW_TABLE_INDEX_CONF] == '1'.code.toByte() else false
         //} else {
         //    val s = String(value)
         //    throw RuntimeException("Invalid configuration '$s'")
@@ -77,6 +81,7 @@ class Conf {
         v[SEA_TEMP_INDEX_CONF] = (if (bSEA_TEMP) '1' else '0').code.toByte()
         v[STW_PADDLE_INDEX_CONF] = (if (bSTW_PADDLE) '1' else '0').code.toByte()
         v[LOG_INDEX_CONF] = (if (bLOG) '1' else '0').code.toByte()
+        v[STW_TABLE_INDEX_CONF] = (if (bSTW_TABLE) '1' else '0').code.toByte()
         return v
     }
 
@@ -91,4 +96,5 @@ class Conf {
     var bSEA_TEMP: Boolean = false
     var bSTW_PADDLE: Boolean = false
     var bLOG: Boolean = false
+    var bSTW_TABLE: Boolean = false
 }

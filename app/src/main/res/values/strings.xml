@@ -77,4 +77,24 @@
     <string name="SEA_TEMP_ALPHA_FORMAT">%7.2f</string>
     <string name="invalid_value">Invalid value for %1$s</string>
     <string name="log_switch">Log</string>
+    <string name="stw_table_switch">Use calibration table</string>
+    <string name="stw_table_incomplete">Enter both log speed and true speed, or leave the row empty</string>
+    <string name="stw_table_not_a_number">Not a number</string>
+    <string name="stw_table_raw_range">Log speed must be above 0 and at most 50 kn</string>
+    <string name="stw_table_kn_range">True speed must be above 0 and at most 50 kn</string>
+    <string name="stw_table_duplicate_raw">Two rows have the same log speed</string>
+    <string name="stw_table_not_increasing">True speed must increase with log speed</string>
+    <string name="stw_table_too_many">At most 5 points</string>
+    <string name="stw_table_row">Row %1$d: %2$s</string>
+    <string name="stw_table_unavailable">The router has no calibration table</string>
+    <string name="stw_table_raw_label">Log kn</string>
+    <string name="stw_table_kn_label">True kn</string>
+    <string name="stw_table_title">Calibration table</string>
+    <string name="stw_table_apply">Apply</string>
+    <string name="stw_table_revert">Revert</string>
+    <string name="stw_table_clear">Clear</string>
+    <string name="stw_table_device">On the device: %1$s</string>
+    <string name="stw_table_device_empty">On the device: empty</string>
+    <string name="stw_table_pending">Not applied yet</string>
+    <string name="stw_adjustment_ignored_label">STW Adj. (ignored)</string>
 </resources>

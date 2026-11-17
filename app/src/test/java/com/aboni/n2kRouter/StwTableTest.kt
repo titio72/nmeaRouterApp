@@ -46,34 +46,41 @@ class StwTableTest {
     }
 
     @Test fun rangesAreChecked() {
-        assertEquals(StwError.HzRange, bad(StwRow("-1", "1")).error)
-        assertEquals(StwError.HzRange, bad(StwRow("0", "1")).error)
-        assertEquals(StwError.HzRange, bad(StwRow("1e3", "1")).error)
-        assertEquals(StwError.HzRange, bad(StwRow("300.01", "1")).error)
+        assertEquals(StwError.RawRange, bad(StwRow("-1", "1")).error)
+        assertEquals(StwError.RawRange, bad(StwRow("0", "1")).error)
+        assertEquals(StwError.RawRange, bad(StwRow("1e3", "1")).error)
+        assertEquals(StwError.RawRange, bad(StwRow("50.01", "1")).error)
+        assertEquals(StwError.RawRange, bad(StwRow("60", "1")).error)
+        assertEquals(StwError.RawRange, bad(StwRow("100", "1")).error)
         assertEquals(StwError.KnRange, bad(StwRow("3", "0")).error)
         assertEquals(StwError.KnRange, bad(StwRow("3", "-2")).error)
         assertEquals(StwError.KnRange, bad(StwRow("3", "50.01")).error)
-        assertEquals(listOf(StwPoint(30000, 5000)), ok(StwRow("300", "50")))
+        assertEquals(listOf(StwPoint(5000, 5000)), ok(StwRow("50", "50")))
     }
 
-    @Test fun duplicateHzIsRejected() {
-        assertEquals(StwError.DuplicateHz, bad(StwRow("9.6", "1"), StwRow("9.60", "2")).error)
+    @Test fun duplicateRawIsRejected() {
+        assertEquals(StwError.DuplicateRaw, bad(StwRow("9.6", "1"), StwRow("9.60", "2")).error)
     }
 
-    @Test fun speedMustIncreaseWithFrequency() {
+    @Test fun trueSpeedMustIncreaseWithRawSpeed() {
         assertEquals(StwError.NotIncreasing, bad(StwRow("3", "2"), StwRow("9.6", "2")).error)
         assertEquals(StwError.NotIncreasing, bad(StwRow("3", "3"), StwRow("9.6", "2")).error)
         // typed out of order but increasing once sorted
         assertEquals(2, ok(StwRow("9.6", "2"), StwRow("3", "0.9")).size)
     }
 
+    @Test fun identityAndShrinkingPointsAreValid() {
+        assertEquals(listOf(StwPoint(100, 100), StwPoint(500, 450)), ok(StwRow("1", "1"), StwRow("5", "4.5")))
+    }
+
     @Test fun validateEnforcesTheFirmwareRules() {
         assertNull(validateStw(emptyList()))
         assertNull(validateStw((1..5).map { StwPoint(it * 100, it * 100) }))
         assertEquals(StwError.TooMany, validateStw((1..6).map { StwPoint(it * 100, it * 100) }))
-        assertEquals(StwError.HzRange, validateStw(listOf(StwPoint(0, 10))))
+        assertEquals(StwError.RawRange, validateStw(listOf(StwPoint(0, 10))))
+        assertEquals(StwError.RawRange, validateStw(listOf(StwPoint(5001, 10))))
         assertEquals(StwError.KnRange, validateStw(listOf(StwPoint(10, 5001))))
-        assertEquals(StwError.DuplicateHz, validateStw(listOf(StwPoint(10, 10), StwPoint(10, 20))))
+        assertEquals(StwError.DuplicateRaw, validateStw(listOf(StwPoint(10, 10), StwPoint(10, 20))))
         assertEquals(StwError.NotIncreasing, validateStw(listOf(StwPoint(10, 20), StwPoint(20, 10))))
     }
 }
