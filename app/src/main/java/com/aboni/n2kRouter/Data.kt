@@ -90,7 +90,7 @@ class Data {
     _water_temp	    60	    2	    int16_t	    62
     _stw_adjustment	62	    4	    uint32_t	66
     _stw_alpha	    66	    4	    uint32_t	70
-    _sea_temp_adju	70	    4	    uint32_t	74
+    _sea_temp_offset 70	    4	    int32_t	    74   (°C x100, added to the reading)
     _sea_temp_alpha	74	    4	    uint32_t	78
     _battery_capacity 78    2       uint16_t    80
     _default_passkey  80    1       uint8_t     81
@@ -129,7 +129,8 @@ class Data {
     var stwPaddleAdjustment = DoubleValue(62,4, false, 0.01)
     var stwPaddleAlpha = DoubleValue(66,4, false, 0.01)
 
-    var seaTempAdjustment = DoubleValue(70 , 4, false, 0.01)
+    /** °C the router adds to the sea temperature reading (signed). */
+    var seaTempOffset = DoubleValue(70, 4, true, 0.01)
 
     var seaTempAlpha = DoubleValue(74, 4, false, 0.01)
 
@@ -194,7 +195,7 @@ class Data {
         stwPaddleAdjustment.parse(data)
         stwPaddleAlpha.parse(data)
         seaTempAlpha.parse(data)
-        seaTempAdjustment.parse(data)
+        seaTempOffset.parse(data)
         magneticDeviation.parse(data)
         hdop.parse(data)
         uere.parse(data)

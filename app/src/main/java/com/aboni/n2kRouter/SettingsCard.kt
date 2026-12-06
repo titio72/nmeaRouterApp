@@ -50,7 +50,8 @@ enum class Service(val label: Int, val bit: KMutableProperty1<Conf, Boolean>) {
 }
 
 /** A value the router stores, set from its own row. */
-enum class Setting(val label: Int, val keyboard: KeyboardType) {
+/** [signed]: the value can be negative, so the keyboard must offer a minus key. */
+enum class Setting(val label: Int, val keyboard: KeyboardType, val signed: Boolean = false) {
     DeviceName(R.string.device_name_edit_label, KeyboardType.Text),
     EngineHours(R.string.engine_hours_edit_label, KeyboardType.Text),
     RPMCalibration(R.string.rpm_calibration_edit_label, KeyboardType.Number),
@@ -58,7 +59,7 @@ enum class Setting(val label: Int, val keyboard: KeyboardType) {
     BatteryCapacity(R.string.battery_capacity_edit_label, KeyboardType.Number),
     STWAdjustment(R.string.stw_adjustment_edit_label, KeyboardType.Decimal),
     STWAlpha(R.string.stw_alpha_edit_label, KeyboardType.Decimal),
-    SeaTempAdjustment(R.string.sea_temp_adjustment_edit_label, KeyboardType.Decimal),
+    SeaTempOffset(R.string.sea_temp_offset_edit_label, KeyboardType.Decimal, signed = true),
     SeaTempAlpha(R.string.sea_temp_alpha_edit_label, KeyboardType.Decimal),
 }
 
@@ -167,7 +168,7 @@ class SettingsState(private val context: Context, private val ble: BLEThing) : B
             Setting.RPMAdjustment -> t.toDoubleOrNull()?.let(ble::saveRPMAdjustment) != null
             Setting.STWAdjustment -> t.toDoubleOrNull()?.let(ble::saveSTWAdjustment) != null
             Setting.STWAlpha -> t.toDoubleOrNull()?.let(ble::saveSTWAlpha) != null
-            Setting.SeaTempAdjustment -> t.toDoubleOrNull()?.let(ble::saveSeaTempAdjustment) != null
+            Setting.SeaTempOffset -> t.toDoubleOrNull()?.let(ble::saveSeaTempOffset) != null
             Setting.SeaTempAlpha -> t.toDoubleOrNull()?.let(ble::saveSeaTempAlpha) != null
         }
         return if (sent) null else context.getString(R.string.invalid_value, context.getString(s.label))
@@ -221,7 +222,7 @@ class SettingsState(private val context: Context, private val ble: BLEThing) : B
         show(Setting.STWAlpha, data.stwPaddleAlpha.fmt(R.string.STW_PADDLE_ALPHA_FORMAT))
         show(Setting.STWAdjustment, data.stwPaddleAdjustment.fmt(R.string.STW_PADDLE_ADJUSTMENT_FORMAT))
         show(Setting.SeaTempAlpha, data.seaTempAlpha.fmt(R.string.SEA_TEMP_ALPHA_FORMAT))
-        show(Setting.SeaTempAdjustment, data.seaTempAdjustment.fmt(R.string.SEA_TEMP_ADJUSTMENT_FORMAT))
+        show(Setting.SeaTempOffset, data.seaTempOffset.fmt(R.string.SEA_TEMP_OFFSET_FORMAT))
     }
 
     override fun onScan(device: DeviceItem) {}
@@ -273,7 +274,7 @@ fun SettingsCard(state: SettingsState) {
             if (state.stwSupported) StwTableEditor(state)
         }
         Group(state, Section.SeaTemp, toggle = Service.SeaTemp) {
-            Row(state, Setting.SeaTempAdjustment)
+            Row(state, Setting.SeaTempOffset)
             Row(state, Setting.SeaTempAlpha)
         }
     }
@@ -321,6 +322,7 @@ private fun Row(state: SettingsState, s: Setting, label: String? = null) {
         onSet = { state.set(s) },
         enabled = state.connected,
         keyboardType = s.keyboard,
+        signed = s.signed,
     )
 }
 

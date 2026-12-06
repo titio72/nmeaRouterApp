@@ -71,6 +71,19 @@ class SettingsCardTest {
         assertEquals(listOf("conf 000010000011"), ble.sent)
     }
 
+    @Test fun seaTempOffsetShowsSignedDegrees() {
+        val s = connected()
+        ble.data(dataWithServices(rpmOn).apply { seaTempOffset.valid = true; seaTempOffset.value = -1.5 })
+        assertEquals("-1.50", s.deviceValue[Setting.SeaTempOffset])
+        ble.data(dataWithServices(rpmOn).apply { seaTempOffset.valid = true; seaTempOffset.value = 0.25 })
+        assertEquals("+0.25", s.deviceValue[Setting.SeaTempOffset])
+    }
+
+    /** The keyboard offers a minus key only where the router accepts a negative value. */
+    @Test fun onlyTheSeaTempOffsetIsSigned() {
+        assertEquals(listOf(Setting.SeaTempOffset), Setting.entries.filter { it.signed })
+    }
+
     @Test fun disconnectingForgetsTheDevice() {
         val s = connected()
         ble.status(BLELifecycleState.Off)
@@ -85,12 +98,12 @@ class SettingsCardTest {
         val typed = mapOf(
             Setting.EngineHours to "12:30", Setting.RPMCalibration to "1200", Setting.RPMAdjustment to "1.25",
             Setting.BatteryCapacity to " 200 ", Setting.STWAdjustment to "0.5", Setting.STWAlpha to "0.2",
-            Setting.SeaTempAdjustment to "-1", Setting.SeaTempAlpha to "0.3", Setting.DeviceName to "Boat",
+            Setting.SeaTempOffset to "-1", Setting.SeaTempAlpha to "0.3", Setting.DeviceName to "Boat",
         )
         typed.forEach { (k, v) -> s.text[k] = v; assertNull(s.set(k)) }
         assertEquals(
             listOf("engineHours 12:30", "rpmCal 1200", "rpmAdj 1.25", "battery 200", "stwAdj 0.5", "stwAlpha 0.2",
-                "seaTempAdj -1.0", "seaTempAlpha 0.3", "name Boat"),
+                "seaTempOffset -1.0", "seaTempAlpha 0.3", "name Boat"),
             ble.sent,
         )
     }

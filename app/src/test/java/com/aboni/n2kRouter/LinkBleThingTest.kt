@@ -92,13 +92,21 @@ class LinkBleThingTest {
     fun commandStringsMatchTheOldImplementation() = runTest {
         val t = thing()
         t.saveDeviceName("N2K"); t.saveRPMCalibration(1200); t.saveEngineHours(2, 30); t.saveRPMAdjustment(1.25)
-        t.saveSTWAdjustment(0.5); t.saveSTWAlpha(0.2); t.saveSeaTempAdjustment(-1.0); t.saveSeaTempAlpha(0.3)
+        t.saveSTWAdjustment(0.5); t.saveSTWAlpha(0.2); t.saveSeaTempOffset(-1.0); t.saveSeaTempAlpha(0.3)
         t.saveBatteryCapacity(200)
         runCurrent()
         assertEquals(
             listOf("NN2K", "T1200", "H9000", "t125", "s50", "a20", "w-100", "x30", "B200").map { RouterChannels.CMD to it },
             commands(),
         )
+    }
+
+    @Test
+    fun seaTempOffsetIsSentSignedAndRoundedToHundredths() = runTest {
+        val t = thing()
+        t.saveSeaTempOffset(-1.15); t.saveSeaTempOffset(0.29); t.saveSeaTempOffset(0.0)
+        runCurrent()
+        assertEquals(listOf("w-115", "w29", "w0").map { RouterChannels.CMD to it }, commands())
     }
 
     @Test

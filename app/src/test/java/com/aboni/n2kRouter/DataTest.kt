@@ -176,7 +176,7 @@ class DataParseTest {
         putLE(data, 60, 2, 180)       // seaTemp -> 18.0
         putLE(data, 62, 4, 10)        // stwPaddleAdjustment -> 0.1
         putLE(data, 66, 4, 20)        // stwPaddleAlpha -> 0.2
-        putLE(data, 70, 4, 30)        // seaTempAdjustment -> 0.3
+        putLE(data, 70, 4, -150)      // seaTempOffset -> -1.5 °C
         putLE(data, 74, 4, 40)        // seaTempAlpha -> 0.4
         putLE(data, 78, 2, 200)       // batteryCapacity
         return data
@@ -205,10 +205,34 @@ class DataParseTest {
         assertEquals(85.0, d.soc.value, DELTA)
         assertEquals(5.0, d.stwPaddle.value, DELTA)
         assertEquals(18.0, d.seaTemp.value, DELTA)
+        assertTrue(d.seaTempOffset.valid)
+        assertEquals(-1.5, d.seaTempOffset.value, DELTA)
 
         // Regression: the last field in the payload must be read, not dropped.
         assertTrue(d.batteryCapacity.valid)
         assertEquals(200L, d.batteryCapacity.value)
+    }
+
+    @Test
+    fun seaTempOffsetIsSigned() {
+        val data = buildFullPayload()
+        putLE(data, 70, 4, 75)
+        val d = Data()
+        d.parse(data)
+        assertEquals(0.75, d.seaTempOffset.value, DELTA)
+        putLE(data, 70, 4, -1)
+        d.parse(data)
+        assertTrue(d.seaTempOffset.valid)
+        assertEquals(-0.01, d.seaTempOffset.value, DELTA)
+    }
+
+    @Test
+    fun seaTempOffsetIsInvalidWhenTheRouterSendsTheInt32Sentinel() {
+        val data = buildFullPayload()
+        putLE(data, 70, 4, 0x7FFFFFFF)
+        val d = Data()
+        d.parse(data)
+        assertFalse(d.seaTempOffset.valid)
     }
 
     @Test

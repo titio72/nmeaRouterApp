@@ -15,7 +15,7 @@ class FakeBle(var connectedName: String? = "N2K") : BLEThing {
     override fun saveConfiguration(conf: Conf) { sent += "conf ${String(conf.toByteArray())}" }
     override fun saveSTWAdjustment(value: Double) { sent += "stwAdj $value" }
     override fun saveSTWAlpha(value: Double) { sent += "stwAlpha $value" }
-    override fun saveSeaTempAdjustment(value: Double) { sent += "seaTempAdj $value" }
+    override fun saveSeaTempOffset(value: Double) { sent += "seaTempOffset $value" }
     override fun saveSeaTempAlpha(value: Double) { sent += "seaTempAlpha $value" }
     override fun saveSTWTable(points: List<StwPoint>) {
         sent += "stwTable " + points.joinToString(";") { "${it.raw100},${it.kn100}" }

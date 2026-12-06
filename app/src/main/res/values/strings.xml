@@ -71,9 +71,9 @@
     <string name="data_magnetic_deviation_label">Deviation</string>
     <string name="data_gps_accuracy_label">Accuracy (m)</string>
     <string name="battery_capacity_edit_label">Battery (Ah)</string>
-    <string name="sea_temp_adjustment_edit_label">Sea Temp Adj.</string>
+    <string name="sea_temp_offset_edit_label">Sea Temp Offset (°C)</string>
     <string name="sea_temp_alpha_edit_label">Sea Temp Alpha</string>
-    <string name="SEA_TEMP_ADJUSTMENT_FORMAT">%7.2f</string>
+    <string name="SEA_TEMP_OFFSET_FORMAT">%+.2f</string>
     <string name="SEA_TEMP_ALPHA_FORMAT">%7.2f</string>
     <string name="invalid_value">Invalid value for %1$s</string>
     <string name="log_switch">Log</string>

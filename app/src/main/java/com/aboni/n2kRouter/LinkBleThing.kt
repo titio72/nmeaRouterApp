@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.math.roundToInt
 
 /**
  * [BLEThing] on marine-kit: scanning, connecting, pairing, the passkey and reconnecting are the link's. This class
@@ -162,7 +163,7 @@ class LinkBleThing(private val scope: CoroutineScope, pipe: Pipe) : BLEThing {
 
     override fun saveSTWAlpha(value: Double) = send("a${scaled(value)}")
 
-    override fun saveSeaTempAdjustment(value: Double) = send("w${scaled(value)}")
+    override fun saveSeaTempOffset(value: Double) = send("w${scaled(value)}")
 
     override fun saveSeaTempAlpha(value: Double) = send("x${scaled(value)}")
 
@@ -182,7 +183,7 @@ class LinkBleThing(private val scope: CoroutineScope, pipe: Pipe) : BLEThing {
         }
     }
 
-    private fun scaled(value: Double) = (value * 100).toInt()
+    private fun scaled(value: Double) = (value * 100).roundToInt()
     //endregion
 
     companion object {
